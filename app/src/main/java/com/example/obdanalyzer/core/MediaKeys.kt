@@ -49,11 +49,35 @@ object MediaKeys {
     fun volumeDown(ctx: Context) = volume(ctx, AudioManager.ADJUST_LOWER)
     fun volumeUp(ctx: Context) = volume(ctx, AudioManager.ADJUST_RAISE)
 
-    private fun volume(ctx: Context, dir: Int) = runCatching {
-        val a = am(ctx) ?: return@runCatching
-        controller(ctx)?.let { c -> runCatching { c.adjustVolume(dir, AudioManager.FLAG_SHOW_UI); return@runCatching } }
+    private var volHinted = false
+
+    /**
+     * Volume : d'abord le son multimédia d'Android (relié à l'ampli sur la plupart des autoradios),
+     * puis, s'il n'a pas bougé, le volume de l'appli qui joue (lecture à distance, Bluetooth),
+     * puis le volume « suggéré » du système. Une seule méthode agit par appui.
+     */
+    private fun volume(ctx: Context, dir: Int) {
+        val a = am(ctx) ?: return
+        val s = AudioManager.STREAM_MUSIC
+        if (a.isVolumeFixed) {
+            if (!volHinted) { volHinted = true; ObdManager.toast("Cet autoradio règle le son par son propre ampli : les applis ne peuvent pas changer le volume. Utilisez le bouton de volume ou les commandes au volant.") }
+            return
+        }
+        val before = a.getStreamVolume(s)
+        val max = a.getStreamMaxVolume(s)
+        val min = if (android.os.Build.VERSION.SDK_INT >= 28) a.getStreamMinVolume(s) else 0
+        val atLimit = (dir == AudioManager.ADJUST_RAISE && before >= max) || (dir == AudioManager.ADJUST_LOWER && before <= min)
+        runCatching { a.adjustStreamVolume(s, dir, AudioManager.FLAG_SHOW_UI) }
+        if (a.getStreamVolume(s) != before || atLimit) return
+        // le son multimédia n'a pas bougé : on essaie l'appli qui joue, puis le volume du système
+        val c = controller(ctx)
+        if (c != null && runCatching { c.adjustVolume(dir, AudioManager.FLAG_SHOW_UI) }.isSuccess &&
+            c.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) return
         runCatching { a.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI) }
-            .onFailure { a.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI) }
+        if (a.getStreamVolume(s) == before && !volHinted) {
+            volHinted = true
+            ObdManager.toast("Le volume n'a pas changé (son multimédia ${before}/$max). Cet autoradio gère sans doute le son par son propre ampli.")
+        }
     }
 
     /** Envoie une touche multimédia simulée (solution de secours). */
