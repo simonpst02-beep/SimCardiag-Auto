@@ -788,6 +788,17 @@ object ObdManager {
         if (values["fcut"] == 1.0) return 0.0
         val rpm = values["rpm"]
         if (rpm != null && rpm < 300) return 0.0
+        // Frein moteur : pied levé, en roulant, au-dessus du ralenti → l'injection est coupée (0 L/h).
+        // Le diesel ne signale pas cette coupure : on la déduit de la charge moteur ou de la pédale
+        // (comparée à sa position de repos, qui n'est pas toujours 0 %).
+        values["pedal"]?.let { p -> if (p < pedalRest) pedalRest = p }
+        val speedNow = values["speed"] ?: 0.0
+        val load = values["load"]
+        val footOff = values["pedal"]?.let { it - pedalRest < 1.5 } ?: false
+        if (rpm != null && rpm > 1050 && speedNow > 8 && ((load != null && load <= 5) || footOff)) {
+            consNote("frein moteur : injection coupée")
+            return 0.0
+        }
         val maf = values["maf"]?.also { consNote("débitmètre d'air") } ?: run {
             val map = values["map"] ?: return null
             if (rpm == null) return null
@@ -809,6 +820,9 @@ object ObdManager {
         }
         return maf / afr * trim * 3600 / v.fuel.densityGPerL * v.consFactor
     }
+
+    /** Position de la pédale au repos (certaines voitures indiquent 10 à 18 % pied levé). */
+    private var pedalRest = 100.0
 
     private fun consNote(src: String) {
         if (src != consSource) { consSource = src; conn.note("Consommation calculée par : $src") }

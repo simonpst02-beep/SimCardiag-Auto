@@ -97,6 +97,17 @@ object MediaKeys {
     fun previous(ctx: Context) { controller(ctx)?.let { runCatching { it.transportControls.skipToPrevious() } } ?: key(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
     fun next(ctx: Context) { controller(ctx)?.let { runCatching { it.transportControls.skipToNext() } } ?: key(ctx, KeyEvent.KEYCODE_MEDIA_NEXT) }
 
+    /** Infos pour comprendre pourquoi le volume ne réagit pas sur un autoradio. */
+    fun volumeInfo(ctx: Context): String {
+        val a = am(ctx) ?: return "Volume : inaccessible"
+        val s = AudioManager.STREAM_MUSIC
+        val auto = ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)
+        return "Volume multimédia ${a.getStreamVolume(s)}/${a.getStreamMaxVolume(s)}" +
+            (if (a.isVolumeFixed) " · volume bloqué par l'autoradio" else "") +
+            (if (auto) " · système Android Automotive" else "") +
+            " · modèle ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+    }
+
     const val SPOTIFY = "com.spotify.music"
 
     /** Ouvre Spotify ; s'il n'est pas installé, ouvre sa page dans le Play Store. Renvoie false si rien n'a pu s'ouvrir. */

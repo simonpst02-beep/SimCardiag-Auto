@@ -600,6 +600,8 @@ private fun CarCard(s: Settings) {
         }
         run {
             val ctxM = LocalContext.current
+            Text(com.example.obdanalyzer.core.MediaKeys.volumeInfo(ctxM), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             var access by remember { mutableStateOf(com.example.obdanalyzer.core.MediaKeys.hasAccess(ctxM)) }
             androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { access = com.example.obdanalyzer.core.MediaKeys.hasAccess(ctxM); onPauseOrDispose { } }
             if (access) Text("Contrôle de la musique autorisé : les boutons pilotent directement l'appli qui joue.",
