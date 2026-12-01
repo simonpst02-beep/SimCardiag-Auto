@@ -605,9 +605,9 @@ private fun CarCard(s: Settings) {
             else {
                 Text("Sur beaucoup d'autoradios, les boutons ne marchent qu'avec cette autorisation : dans la liste qui s'ouvre, activez « SimCarDiag Auto ».",
                     style = MaterialTheme.typography.bodySmall, color = LocalObd.current.warn)
-                if (com.example.obdanalyzer.core.MediaKeys.isRestricted(ctxM)) {
+                run {
                     val scopeR = rememberCoroutineScope()
-                    Text("Android bloque cet accès (« Paramètre restreint ») car l'appli a été installée depuis un fichier. " +
+                    Text("Si Android répond « Paramètre restreint » (appli installée depuis un fichier), " +
                         "Pour le lever, l'appli se réinstalle elle-même, comme un magasin d'applis (vos données sont gardées). Ensuite, touchez « 2. Autoriser ».",
                         style = MaterialTheme.typography.bodySmall)
                     FilledTonalButton(onClick = { scopeR.launch {
