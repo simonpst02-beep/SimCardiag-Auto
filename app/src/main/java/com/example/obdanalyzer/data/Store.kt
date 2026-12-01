@@ -87,6 +87,7 @@ class Store(private val context: Context) {
             nightDim = o.optBoolean("nightDim", true),
             coldAdvice = o.optBoolean("coldAdvice", true),
             spotifyButton = o.optBoolean("spotifyButton2", true),
+            soundPkg = o.optString("soundPkg", ""),
             githubToken = o.optString("githubToken", ""),
         )
     }.getOrDefault(Settings())
@@ -106,7 +107,7 @@ class Store(private val context: Context) {
             .put("autoStartBoot", s.autoStartBoot).put("autoConnectBt", s.autoConnectBt).put("fullscreen", s.fullscreen)
             .put("layoutMode", s.layoutMode.name).put("voiceAlerts", s.voiceAlerts).put("shiftLight", s.shiftLight)
             .put("drivingLock", s.drivingLock).put("gpsDistance", s.gpsDistance).put("showHealth", s.showHealth).put("gpsCorrect", s.gpsCorrect).put("dangerZones", s.dangerZones).put("maintNotif", s.maintNotif).put("mediaButtons", s.mediaButtons).put("shiftRpm", s.shiftRpm).put("legacyLink", s.legacyLink)
-            .put("driveTheme", s.driveTheme.name).put("driveFont", s.driveFont.name).put("driveAccent", s.driveAccent).put("driveBg", s.driveBg.name).put("nightDim", s.nightDim).put("coldAdvice", s.coldAdvice).put("spotifyButton2", s.spotifyButton)
+            .put("driveTheme", s.driveTheme.name).put("driveFont", s.driveFont.name).put("driveAccent", s.driveAccent).put("driveBg", s.driveBg.name).put("nightDim", s.nightDim).put("coldAdvice", s.coldAdvice).put("spotifyButton2", s.spotifyButton).put("soundPkg", s.soundPkg)
         prefs.edit().putString("settings", o.toString()).apply()
     }
 

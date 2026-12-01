@@ -2,8 +2,7 @@ package com.example.obdanalyzer.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -21,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.example.obdanalyzer.core.MediaKeys
 import kotlinx.coroutines.delay
 
-/** Volume − / précédent / lecture-pause / suivant / volume + : gros boutons faciles à toucher en conduisant. */
+/** Son / précédent / lecture-pause / suivant : gros boutons faciles à toucher en conduisant. */
 @Composable
 fun MediaBar(modifier: Modifier = Modifier, size: Dp = 56.dp) {
     val ctx = LocalContext.current
@@ -36,8 +35,9 @@ fun MediaBar(modifier: Modifier = Modifier, size: Dp = 56.dp) {
             Icon(Icons.Rounded.MusicNote, "Ouvrir Spotify", Modifier.size(size * 0.5f))
         }
         if (media) {
-        FilledTonalIconButton(onClick = { MediaKeys.volumeDown(ctx) }, Modifier.size(size)) {
-            Icon(Icons.AutoMirrored.Rounded.VolumeDown, "Baisser le volume", Modifier.size(size * 0.5f))
+        // Le volume de l'autoradio est géré par son ampli : ce bouton ouvre son appli « Son »
+        FilledTonalIconButton(onClick = { MediaKeys.openSound(ctx) }, Modifier.size(size)) {
+            Icon(Icons.Rounded.GraphicEq, "Réglages du son", Modifier.size(size * 0.5f))
         }
         FilledTonalIconButton(onClick = { MediaKeys.previous(ctx) }, Modifier.size(size)) {
             Icon(Icons.Rounded.SkipPrevious, "Morceau précédent", Modifier.size(size * 0.5f))
@@ -47,9 +47,6 @@ fun MediaBar(modifier: Modifier = Modifier, size: Dp = 56.dp) {
         }
         FilledTonalIconButton(onClick = { MediaKeys.next(ctx) }, Modifier.size(size)) {
             Icon(Icons.Rounded.SkipNext, "Morceau suivant", Modifier.size(size * 0.5f))
-        }
-        FilledTonalIconButton(onClick = { MediaKeys.volumeUp(ctx) }, Modifier.size(size)) {
-            Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Monter le volume", Modifier.size(size * 0.5f))
         }
         }
     }
@@ -65,12 +62,11 @@ fun MediaColumn(modifier: Modifier = Modifier, accentColor: Color? = null) {
     val items = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>> {
         if (st.spotifyButton) add(Triple(Icons.Rounded.MusicNote, "Ouvrir Spotify", { MediaKeys.openSpotify(ctx); Unit }))
         if (st.mediaButtons) {
-            add(Triple(Icons.AutoMirrored.Rounded.VolumeUp, "Monter le volume", { MediaKeys.volumeUp(ctx); Unit }))
+            add(Triple(Icons.Rounded.GraphicEq, "Réglages du son", { MediaKeys.openSound(ctx); Unit }))
             add(Triple(Icons.Rounded.SkipPrevious, "Morceau précédent", { MediaKeys.previous(ctx); Unit }))
             add(Triple(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Lecture",
                 { MediaKeys.playPause(ctx); playing = !playing }))
             add(Triple(Icons.Rounded.SkipNext, "Morceau suivant", { MediaKeys.next(ctx); Unit }))
-            add(Triple(Icons.AutoMirrored.Rounded.VolumeDown, "Baisser le volume", { MediaKeys.volumeDown(ctx); Unit }))
         }
     }
     val accent = accentColor ?: MaterialTheme.colorScheme.primary

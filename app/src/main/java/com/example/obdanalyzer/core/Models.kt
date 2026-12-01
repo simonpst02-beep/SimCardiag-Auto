@@ -226,7 +226,9 @@ data class Settings(
     val dangerZones: Boolean = false,         // annonce des zones de danger (radars fixes, sans position exacte)
     val maintNotif: Boolean = true,           // rappels d'entretien par notification          // corriger la vitesse, les km et la consommation avec l'écart compteur / GPS
     val mediaButtons: Boolean = true,
-    val spotifyButton: Boolean = true,       // raccourci Spotify, indépendant des boutons musique
+    val spotifyButton: Boolean = true,
+    /** Appli de l'autoradio qui règle le son (ampli, égaliseur) : choisie par l'utilisateur, sinon trouvée par son nom. */
+    val soundPkg: String = "",       // raccourci Spotify, indépendant des boutons musique
     // Mises à jour
     val autoUpdateCheck: Boolean = true,
     val githubToken: String = "",         // seulement si le dépôt GitHub est privé

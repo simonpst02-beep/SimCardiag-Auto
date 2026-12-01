@@ -31,6 +31,10 @@
     <!-- Android 11+ : permet de trouver Spotify pour l'ouvrir -->
     <queries>
         <package android:name="com.spotify.music" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

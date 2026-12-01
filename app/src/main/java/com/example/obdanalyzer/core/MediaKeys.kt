@@ -122,6 +122,36 @@ object MediaKeys {
             " · modèle ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
     }
 
+    /** Applis lançables de l'autoradio (nom, paquet), pour choisir celle qui règle le son. */
+    fun launchableApps(ctx: Context): List<Pair<String, String>> = runCatching {
+        val pm = ctx.packageManager
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+            .filter { it.second != ctx.packageName }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+    }.getOrDefault(emptyList())
+
+    private val soundNames = Regex("^(son|sound|sons|audio|ampli|amplificateur|eq|égaliseur|egaliseur|equalizer|dsp|effets sonores)$", RegexOption.IGNORE_CASE)
+
+    /** Appli du son : celle choisie dans les réglages, sinon celle qui s'appelle « Son », « Sound », « EQ », « DSP »… */
+    fun soundApp(ctx: Context): Pair<String, String>? {
+        val apps = launchableApps(ctx)
+        val chosen = ObdManager.settings.value.soundPkg
+        return apps.firstOrNull { it.second == chosen } ?: apps.firstOrNull { soundNames.matches(it.first.trim()) }
+    }
+
+    /** Ouvre l'appli du son de l'autoradio (le vrai volume y est géré), sinon les réglages du son d'Android. */
+    fun openSound(ctx: Context) {
+        val app = soundApp(ctx)
+        val i = app?.let { ctx.packageManager.getLaunchIntentForPackage(it.second) }
+        runCatching {
+            if (i != null) ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            else {
+                ObdManager.toast("Appli du son introuvable : choisissez-la dans Réglages › Autoradio.")
+                ctx.startActivity(Intent(AndroidSettings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
     const val SPOTIFY = "com.spotify.music"
 
     /** Ouvre Spotify ; s'il n'est pas installé, ouvre sa page dans le Play Store. Renvoie false si rien n'a pu s'ouvrir. */

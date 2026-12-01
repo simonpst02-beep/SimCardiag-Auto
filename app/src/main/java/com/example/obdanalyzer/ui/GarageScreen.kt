@@ -591,7 +591,7 @@ private fun CarCard(s: Settings) {
         ChipRow(LayoutMode.entries.map { it to it.label }, s.layoutMode) { m -> ObdManager.updateSettings { it.copy(layoutMode = m) } }
         Text("« Autoradio » remplit tout l'écran avec les widgets. En automatique, il est choisi sur les écrans larges et peu hauts (1024 × 600…).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SwitchRow("Boutons musique", "Volume −, précédent, lecture/pause, suivant et volume + en haut de l'écran et en mode conduite (radio, Spotify, YouTube Music…)", s.mediaButtons) { v ->
+        SwitchRow("Boutons musique", "Son, précédent, lecture/pause et suivant en haut de l'écran et en mode conduite (radio, Spotify, YouTube Music…)", s.mediaButtons) { v ->
             ObdManager.updateSettings { it.copy(mediaButtons = v) }
         }
         run {
@@ -624,6 +624,32 @@ private fun CarCard(s: Settings) {
                     OutlinedButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAppInfo(ctxM) }) { Text("Débloquer") }
                     FilledTonalButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAccessSettings(ctxM) }) { Text("2. Autoriser") }
                 }
+            }
+        }
+        run {
+            val ctxS = LocalContext.current
+            var pick by remember { mutableStateOf(false) }
+            val cur = remember(s.soundPkg) { com.example.obdanalyzer.core.MediaKeys.soundApp(ctxS) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bouton Son", fontWeight = FontWeight.SemiBold)
+                    Text("Le volume de cet autoradio est géré par son ampli : le bouton Son ouvre son appli. Appli : ${cur?.first ?: "non trouvée"}",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = { pick = true }) { Text("Choisir") }
+            }
+            if (pick) {
+                val apps = remember { com.example.obdanalyzer.core.MediaKeys.launchableApps(ctxS) }
+                AlertDialog(onDismissRequest = { pick = false }, title = { Text("Appli qui règle le son") },
+                    text = {
+                        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                            apps.forEach { (label, pkg) ->
+                                Text(label, Modifier.fillMaxWidth().clickable { ObdManager.updateSettings { it.copy(soundPkg = pkg) }; pick = false }.padding(vertical = 10.dp),
+                                    fontWeight = if (pkg == cur?.second) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { pick = false }) { Text("Fermer") } })
             }
         }
         SwitchRow("Bouton Spotify", "Bouton vert en haut de l'écran et en mode conduite qui ouvre Spotify (ou sa page dans le Play Store s'il n'est pas installé)", s.spotifyButton) { v ->
