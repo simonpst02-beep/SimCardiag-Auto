@@ -459,6 +459,8 @@ object ObdManager {
                 _live.update { it.copy(message = "Nouveau véhicule détecté : ${Vin.describe(vin, year)}") }
             }
         }
+        // Opel Corsa D : réservoir de 45 L (au lieu des 50 L par défaut)
+        activeVehicle().let { av -> if (av.vin?.startsWith("W0L0SD") == true && av.tankL == 50.0) updateActive { it.copy(tankL = 45.0) } }
     }
 
     private fun startSession() {
@@ -623,7 +625,8 @@ object ObdManager {
         } else {
             var inARow = 0
             for (p in pids) {
-                val raw = try { conn.send("01${p.code}", 2500).also { inARow = 0 } } catch (e: ObdConnection.ObdTimeout) {
+                // « 1 » à la fin : le boîtier rend la main dès la première réponse au lieu d'attendre d'autres calculateurs
+                val raw = try { conn.send("01${p.code}${if (conn.singleEcu) "1" else ""}", 2500).also { inARow = 0 } } catch (e: ObdConnection.ObdTimeout) {
                     timeouts++; inARow++; miss(p.code)
                     // deux silences de suite : on vérifie tout de suite que le boîtier répond encore
                     if (inARow >= 2) { checkBox(); inARow = 0 }
@@ -745,7 +748,7 @@ object ObdManager {
             val sm = DoubleArray(gearBins.size) { i -> (i - 1..i + 1).filter { it in gearBins.indices }.sumOf { gearBins[it] } }
             val peaks = mutableListOf<Int>()
             sm.indices.sortedByDescending { sm[it] }.forEach { i ->
-                if (sm[i] >= 20 && peaks.none { kotlin.math.abs(it - i) < 6 } && peaks.size < v.gearCount) peaks += i
+                if (sm[i] >= 20 && peaks.none { kotlin.math.abs(it - i) < 6 } && peaks.size < 6) peaks += i
             }
             val learned = peaks.sorted().map { binRatio(it) }
             if (learned.size >= 2 && learned != v.gearRatios) updateVehicle(v.id) { it.copy(gearRatios = learned) }
@@ -758,14 +761,34 @@ object ObdManager {
      */
     private fun gearOf(v: Vehicle, speed: Double, rpm: Double): Int? {
         // tant que tous les rapports ne sont pas appris, la numérotation serait fausse : on n'affiche rien
-        if (speed < 5 || rpm < 900 || v.gearRatios.size < v.gearCount) { shownGear = null; return null }
+        if (speed < 5 || rpm < 900 || v.gearRatios.isEmpty()) { shownGear = null; return null }
         val r = stableRatio(300, 0.05) ?: return shownGear
         val i = v.gearRatios.indices.minByOrNull { kotlin.math.abs(v.gearRatios[it] - r) / v.gearRatios[it] } ?: return null
-        val g = if (kotlin.math.abs(v.gearRatios[i] - r) / v.gearRatios[i] < 0.05) i + 1 else null
+        val g = if (kotlin.math.abs(v.gearRatios[i] - r) / v.gearRatios[i] < 0.05) gearNumbers(v.gearRatios)[i] else null
         val now = System.currentTimeMillis()
         if (g != gearCandidate) { gearCandidate = g; gearCandidateSince = now }
         if (now - gearCandidateSince >= 250) shownGear = g
         return shownGear
+    }
+
+    /**
+     * Numéro de chaque rapport appris, même si tous ne le sont pas encore : la 1re fait environ 7 à 10 km/h
+     * pour 1 000 tr/min sur presque toutes les voitures, et deux rapports voisins sont séparés de 1,25 à 1,8 fois ;
+     * un écart plus grand veut dire qu'un rapport intermédiaire n'a pas encore été appris.
+     */
+    fun gearNumbers(ratios: List<Double>): List<Int> {
+        if (ratios.isEmpty()) return emptyList()
+        val first = 8.3
+        var g = (1 + Math.round(kotlin.math.ln(ratios[0] / first) / kotlin.math.ln(1.65)).toInt()).coerceIn(1, 6)
+        val out = mutableListOf(g)
+        for (k in 1 until ratios.size) {
+            val step = ratios[k] / ratios[k - 1]
+            // pas habituel qui diminue avec les rapports : ~1,75 entre 1re et 2e, ~1,25 entre 4e et 5e
+            val usual = (1.85 - 0.15 * g).coerceAtLeast(1.2)
+            g += maxOf(1, Math.round(kotlin.math.ln(step) / kotlin.math.ln(usual)).toInt())
+            out += g.coerceAtMost(6)
+        }
+        return out
     }
 
     /** Oublier les rapports appris (après un changement de véhicule ou de boîte). */
@@ -870,8 +893,12 @@ object ObdManager {
         val left = values["fuel"]?.let { it / 100 * v.tankL } ?: estimatedLeft(v)
         if (left != null) {
             values["left"] = left
-            val avg = (if (dist > 5) fuel / dist * 100 else null) ?: v.lastAvgCons ?: 6.5
-            values["range"] = left / avg * 100
+            // autonomie : consommation habituelle, ajustée peu à peu par celle du trajet (pas d'à-coups au démarrage)
+            val usual = v.lastAvgCons ?: if (v.fuel == Fuel.DIESEL) 5.5 else 7.0
+            val trip = if (dist > 3 && fuel > 0) fuel / dist * 100 else null
+            val w = ((dist - 3) / 50).coerceIn(0.0, 0.5)
+            val avg = if (trip != null) usual * (1 - w) + trip * w else usual
+            values["range"] = left / avg.coerceIn(2.5, 20.0) * 100
         }
         // Distance : vitesse de la voiture ; sinon (vitesse absente, coupure, reconnexion) distance mesurée par le GPS
         val gk = gps.totalKm

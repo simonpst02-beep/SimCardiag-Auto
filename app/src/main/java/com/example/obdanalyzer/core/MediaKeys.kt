@@ -33,6 +33,14 @@ object MediaKeys {
         runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    /** Fiche de l'appli dans les réglages Android (menu ⋮ › « Autoriser les paramètres restreints »). */
+    fun openAppInfo(ctx: Context) {
+        runCatching {
+            ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
     private var hinted = false
 
     /** Appli qui joue (ou la dernière active). */

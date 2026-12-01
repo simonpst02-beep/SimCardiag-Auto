@@ -397,14 +397,10 @@ fun DriveModeCard(s: Settings) {
         val av = ObdManager.activeVehicle()
         val gears = av.gearRatios.size
         Text("Rapport engagé", fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Nombre de vitesses :", style = MaterialTheme.typography.bodyMedium)
-            listOf(5, 6).forEach { n ->
-                FilterChip(selected = av.gearCount == n, onClick = { ObdManager.updateActive { it.copy(gearCount = n) }; ObdManager.resetGears() }, label = { Text("$n") })
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (gears >= av.gearCount) "$gears rapports appris" else "Apprentissage : $gears/${av.gearCount} rapports. Roulez en passant toutes les vitesses, en restant quelques secondes sur chacune.",
+            val nums = ObdManager.gearNumbers(av.gearRatios)
+            Text(if (gears == 0) "Automatique, rien à régler : roulez normalement, chaque vitesse s'affiche dès qu'elle est reconnue (quelques secondes à allure stable)."
+                else "Automatique : ${nums.joinToString(", ") { "${it}e" }} reconnue${if (gears > 1) "s" else ""}. Les autres s'ajoutent toutes seules en roulant.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             if (gears > 0) TextButton(onClick = { ObdManager.resetGears() }) { Text("Réapprendre") }
         }
@@ -609,7 +605,12 @@ private fun CarCard(s: Settings) {
             else {
                 Text("Sur beaucoup d'autoradios, les boutons ne marchent qu'avec cette autorisation : dans la liste qui s'ouvre, activez « SimCarDiag Auto ».",
                     style = MaterialTheme.typography.bodySmall, color = LocalObd.current.warn)
-                FilledTonalButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAccessSettings(ctxM) }) { Text("Autoriser le contrôle de la musique") }
+                Text("Si Android affiche « Paramètre restreint » : touchez d'abord « 1. Débloquer », puis le menu ⋮ en haut à droite › « Autoriser les paramètres restreints ». Revenez ensuite et touchez « 2. Autoriser ».",
+                    style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAppInfo(ctxM) }) { Text("1. Débloquer") }
+                    FilledTonalButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAccessSettings(ctxM) }) { Text("2. Autoriser") }
+                }
             }
         }
         SwitchRow("Bouton Spotify", "Bouton vert en haut de l'écran et en mode conduite qui ouvre Spotify (ou sa page dans le Play Store s'il n'est pas installé)", s.spotifyButton) { v ->

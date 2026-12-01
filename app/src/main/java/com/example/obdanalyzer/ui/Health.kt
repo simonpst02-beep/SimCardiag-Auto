@@ -41,8 +41,7 @@ fun hint(key: String, v: Double?, l: Live, v0: Vehicle): Pair<String, Level?> {
         "volt" -> if (rpm > 500) (if (v < (ObdManager.settings.value.altLowV.takeIf { it > 0 } ?: 13.0)) "L'alternateur ne charge plus" to Level.BAD else "Charge correcte" to Level.OK)
                   else (if (v < 12.2) "Batterie faible" to Level.BAD else "Batterie en forme" to Level.OK)
         "fuel" -> {
-            val avg = l.stats.avgConsumption ?: 6.5
-            val km = v / 100 * v0.tankL / (avg / 100)
+            val km = l.values["range"] ?: (v / 100 * v0.tankL / ((v0.lastAvgCons ?: 6.0) / 100))
             if (v <= 12) "Réserve · ≈ ${km.roundToInt()} km" to Level.WARN else "≈ ${(km / 10).roundToInt() * 10} km d'autonomie" to Level.OK
         }
         "cons" -> if (l.consUnit == "L/h") "À l'arrêt ou au pas" to null

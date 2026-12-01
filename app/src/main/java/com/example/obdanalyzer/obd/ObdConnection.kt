@@ -132,7 +132,12 @@ class ObdConnection {
         for (attempt in 1..3) {
             val r = try { send("0100", 15000) } catch (e: IOException) { "" }
             log("0100 (essai $attempt) → ${ObdParser.clean(r).replace("\r", " ").trim().ifEmpty { "pas de réponse" }}", 2)
-            if (!ObdParser.isError(r) && ObdParser.parseMode01(r, "00", 4) != null) { found = true; break }
+            if (!ObdParser.isError(r) && ObdParser.parseMode01(r, "00", 4) != null) {
+                found = true
+                // un seul calculateur répond aux mesures OBD (cas de la Corsa D) : on peut demander « 1 réponse » et gagner du temps
+                singleEcu = !legacy && ObdParser.lines(r).count { it.replace(" ", "").contains("4100") } == 1
+                break
+            }
             delay(2000)
         }
         if (!found) throw IOException("La voiture ne répond pas : vérifiez que le contact est mis, puis réessayez.")
@@ -142,6 +147,9 @@ class ObdConnection {
         if (!legacy) protoNum?.let { n -> runCatching { send("ATSP$n") }; note("Protocole figé : ATSP$n") }
         log("Protocole : $protocol", 3)
     }
+
+    /** Un seul calculateur répond : chaque mesure est demandée avec « 1 réponse attendue » (bien plus rapide). */
+    var singleEcu = false
 
     /** Numéro du protocole trouvé (ex. « 6 » = CAN 11 bits 500 kbit/s), pour le figer. */
     var protoNum: Char? = null; private set
