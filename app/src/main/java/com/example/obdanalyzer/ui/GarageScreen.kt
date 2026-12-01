@@ -605,10 +605,23 @@ private fun CarCard(s: Settings) {
             else {
                 Text("Sur beaucoup d'autoradios, les boutons ne marchent qu'avec cette autorisation : dans la liste qui s'ouvre, activez « SimCarDiag Auto ».",
                     style = MaterialTheme.typography.bodySmall, color = LocalObd.current.warn)
-                Text("Si Android affiche « Paramètre restreint » : touchez d'abord « 1. Débloquer », puis le menu ⋮ en haut à droite › « Autoriser les paramètres restreints ». Revenez ensuite et touchez « 2. Autoriser ».",
+                if (com.example.obdanalyzer.core.MediaKeys.isRestricted(ctxM)) {
+                    val scopeR = rememberCoroutineScope()
+                    Text("Android bloque cet accès (« Paramètre restreint ») car l'appli a été installée depuis un fichier. " +
+                        "Pour le lever, l'appli se réinstalle elle-même, comme un magasin d'applis (vos données sont gardées). Ensuite, touchez « 2. Autoriser ».",
+                        style = MaterialTheme.typography.bodySmall)
+                    FilledTonalButton(onClick = { scopeR.launch {
+                        com.example.obdanalyzer.core.Updater.check(ctxM, s.githubToken)
+                        com.example.obdanalyzer.core.Updater.downloadAndInstall(ctxM, s.githubToken)
+                    } }) { Text("1. Réinstaller par l'appli") }
+                    val us by com.example.obdanalyzer.core.Updater.state.collectAsState()
+                    us.progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
+                    us.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = LocalObd.current.bad) }
+                }
+                Text("Si « Paramètre restreint » s'affiche encore : fiche de l'appli (« Débloquer ») › menu ⋮ › « Autoriser les paramètres restreints », quand l'autoradio propose ce menu.",
                     style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAppInfo(ctxM) }) { Text("1. Débloquer") }
+                    OutlinedButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAppInfo(ctxM) }) { Text("Débloquer") }
                     FilledTonalButton(onClick = { com.example.obdanalyzer.core.MediaKeys.openAccessSettings(ctxM) }) { Text("2. Autoriser") }
                 }
             }

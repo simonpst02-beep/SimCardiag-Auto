@@ -149,13 +149,38 @@ object Updater {
         }
         file.onSuccess { f ->
             _state.update { it.copy(progress = null) }
-            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
-            ctx.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
+            // Installation « par session », comme un magasin d'applis : Android ne bloque plus ensuite
+            // l'accès « contrôle de la musique » (« Paramètre restreint » des applis installées depuis un fichier)
+            val ok = withContext(Dispatchers.IO) { runCatching { sessionInstall(ctx, f) }.isSuccess }
+            if (!ok) {
+                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
+                ctx.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            }
         }.onFailure { e ->
             _state.update { it.copy(progress = null, error = e.message ?: "Téléchargement interrompu.") }
         }
+    }
+
+    private fun sessionInstall(ctx: Context, f: File) {
+        val pi = ctx.packageManager.packageInstaller
+        val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(ctx.packageName)
+        if (android.os.Build.VERSION.SDK_INT >= 33) params.setPackageSource(android.content.pm.PackageInstaller.PACKAGE_SOURCE_STORE)
+        if (android.os.Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = pi.createSession(params)
+        pi.openSession(id).use { s ->
+            s.openWrite("base.apk", 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out) }; s.fsync(out) }
+            val cb = android.app.PendingIntent.getBroadcast(ctx, id,
+                Intent(ctx, com.example.obdanalyzer.receiver.InstallReceiver::class.java),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
+            s.commit(cb.intentSender)
+        }
+    }
+
+    fun installFailed(msg: String?) {
+        _state.update { it.copy(error = "Installation refusée" + (msg?.let { " : $it" } ?: ".")) }
     }
 }

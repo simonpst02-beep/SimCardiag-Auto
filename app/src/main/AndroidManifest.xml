@@ -81,6 +81,7 @@
             </intent-filter>
         </service>
 
+        <receiver android:name=".receiver.InstallReceiver" android:exported="false" />
         <receiver
             android:name=".receiver.AutoStartReceiver"
             android:exported="true">

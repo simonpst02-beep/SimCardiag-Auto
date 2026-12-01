@@ -41,6 +41,12 @@ object MediaKeys {
         }
     }
 
+    /** Android bloque-t-il l'accès (« Paramètre restreint », appli installée depuis un fichier) ? */
+    fun isRestricted(ctx: Context): Boolean = runCatching {
+        val ao = ctx.getSystemService(android.app.AppOpsManager::class.java)
+        ao.unsafeCheckOpNoThrow("android:access_restricted_settings", ctx.applicationInfo.uid, ctx.packageName) == android.app.AppOpsManager.MODE_ERRORED
+    }.getOrDefault(false)
+
     private var hinted = false
 
     /** Appli qui joue (ou la dernière active). */
