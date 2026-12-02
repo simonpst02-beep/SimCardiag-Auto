@@ -183,6 +183,16 @@ object ObdManager {
             updateSettings { it.copy(activeVehicleId = vs.first().id) }
         }
         _trips.value = store.loadTrips()
+        // Trajet interrompu net (autoradio éteint avec le contact, sans fin de connexion) : on le récupère,
+        // sinon son carburant n'est pas déduit et le carburant restant revient au niveau du plein
+        store.loadPending()?.let { p ->
+            if (_trips.value.none { it.id == p.id }) {
+                _trips.value = listOf(p) + _trips.value
+                store.saveTrips(_trips.value)
+                _vehicles.value.firstOrNull { it.id == p.vehicleId }?.let { updateVehicle(it.id) { v -> v.copy(odometerKm = v.odometerKm + p.distanceKm) } }
+            }
+            store.savePending(null)
+        }
         _fuel.value = store.loadFuel()
         _perf.value = store.loadPerf()
         gps = GpsTracker(ctx)
@@ -465,6 +475,7 @@ object ObdManager {
 
     private fun startSession() {
         sessionStart = System.currentTimeMillis()
+        sessionTripId = java.util.UUID.randomUUID().toString()
         EngineWatch.startSession(activeVehicle().id)
         eco = EcoTracker()
         dist = 0.0; fuel = 0.0; maxSpeed = 0.0; speedSum = 0.0; speedN = 0
@@ -880,6 +891,15 @@ object ObdManager {
             gearOf(v, speed, rpm)?.let { values["gear"] = it.toDouble() }
         }
         val lph = estimateLph(values, v)
+        // Enregistre le trajet en cours toutes les 20 s (coupure brutale de l'autoradio)
+        val nowCp = System.currentTimeMillis()
+        if (sessionStart > 0 && dist > 0.3 && nowCp - lastCheckpoint > 20_000) {
+            lastCheckpoint = nowCp
+            val t = TripSummary(id = sessionTripId, vehicleId = v.id, start = sessionStart, durationS = (nowCp - sessionStart) / 1000,
+                distanceKm = dist, fuelL = fuel, maxSpeed = maxSpeed, avgSpeed = if (speedN > 0) speedSum / speedN else 0.0,
+                ecoScore = eco.score, harshAcc = eco.harshAcc, harshBrake = eco.harshBrake)
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) { store.savePending(t) }
+        }
         var unit = "L/100km"
         if (lph != null) {
             // l'affichage est lissé sur ~3 s pour ne pas sauter à chaque lecture ; le cumul utilise la valeur brute
@@ -1091,7 +1111,7 @@ object ObdManager {
         logger = null
         if (dist > 0.3 && sessionStart > 0) {
             val t = TripSummary(
-                vehicleId = activeVehicle().id, start = sessionStart,
+                id = sessionTripId, vehicleId = activeVehicle().id, start = sessionStart,
                 durationS = (System.currentTimeMillis() - sessionStart) / 1000,
                 distanceKm = dist, fuelL = fuel, maxSpeed = maxSpeed,
                 avgSpeed = if (speedN > 0) speedSum / speedN else 0.0,
@@ -1113,6 +1133,7 @@ object ObdManager {
                 }
             }
         }
+        store.savePending(null)
         val lastFuel = _live.value.values["fuel"]
         val avg = _live.value.stats.avgConsumption
         if (lastFuel != null || avg != null) updateActive { it.copy(lastFuelPct = lastFuel ?: it.lastFuelPct, lastAvgCons = avg ?: it.lastAvgCons) }
@@ -1506,6 +1527,8 @@ object ObdManager {
     }
 
     private var refSessionFuel = 0.0
+    private var sessionTripId = java.util.UUID.randomUUID().toString()
+    private var lastCheckpoint = 0L
 
     /**
      * Litres restants estimés : on part du repère le plus récent (plein complet = réservoir plein, ou niveau indiqué à la main),
@@ -1519,7 +1542,14 @@ object ObdManager {
             else -> return null
         }
         val added = _fuel.value.filter { it.vehicleId == v.id && !it.full && it.date > refAt }.sumOf { it.liters }
-        val used = _trips.value.filter { it.vehicleId == v.id && it.start > refAt }.sumOf { it.fuelL }
+        val used = _trips.value.filter { it.vehicleId == v.id }.sumOf { t ->
+            val end = t.start + t.durationS * 1000
+            when {
+                t.start > refAt -> t.fuelL
+                end > refAt && t.durationS > 0 -> t.fuelL * (end - refAt) / (t.durationS * 1000.0)   // plein noté pendant ce trajet
+                else -> 0.0
+            }
+        }
         val current = if (sessionStart >= refAt) fuel else (fuel - refSessionFuel).coerceAtLeast(0.0)
         return (refL + added - used - current).coerceIn(0.0, v.tankL)
     }

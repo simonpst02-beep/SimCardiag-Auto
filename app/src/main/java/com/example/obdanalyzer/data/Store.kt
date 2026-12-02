@@ -232,6 +232,24 @@ class Store(private val context: Context) {
         tripsFile.writeText(a.toString())
     }
 
+    /** Trajet en cours, enregistré régulièrement : retrouvé au démarrage suivant si l'autoradio a été coupé net. */
+    fun savePending(t: TripSummary?) {
+        if (t == null) { prefs.edit().remove("pendingTrip").commit(); return }
+        val o = JSONObject().put("id", t.id).put("vehicleId", t.vehicleId).put("start", t.start)
+            .put("durationS", t.durationS).put("distanceKm", t.distanceKm).put("fuelL", t.fuelL)
+            .put("maxSpeed", t.maxSpeed).put("avgSpeed", t.avgSpeed).put("ecoScore", t.ecoScore)
+            .put("harshAcc", t.harshAcc).put("harshBrake", t.harshBrake)
+        prefs.edit().putString("pendingTrip", o.toString()).commit()
+    }
+
+    fun loadPending(): TripSummary? = runCatching {
+        val t = JSONObject(prefs.getString("pendingTrip", null) ?: return null)
+        TripSummary(id = t.getString("id"), vehicleId = t.getString("vehicleId"), start = t.getLong("start"),
+            durationS = t.getLong("durationS"), distanceKm = t.getDouble("distanceKm"), fuelL = t.getDouble("fuelL"),
+            maxSpeed = t.getDouble("maxSpeed"), avgSpeed = t.getDouble("avgSpeed"), ecoScore = t.getInt("ecoScore"),
+            harshAcc = t.optInt("harshAcc"), harshBrake = t.optInt("harshBrake"))
+    }.getOrNull()
+
     // ---------- Carnet de carburant ----------
 
     private val fuelFile = File(context.filesDir, "fuel.json")
